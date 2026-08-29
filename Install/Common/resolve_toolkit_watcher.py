@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Sync the Resolve toolkit at startup and whenever Resolve closes."""
+"""Run an initial sync and sync again whenever DaVinci Resolve closes."""
 from __future__ import annotations
 import os, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SYNC = HERE / "resolve_toolkit_sync.py"
+
 
 def resolve_running() -> bool:
     if os.name == "nt":
@@ -15,31 +16,27 @@ def resolve_running() -> bool:
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
         return r.returncode == 0
-    for pattern in (
-        "DaVinci Resolve.app/Contents/MacOS/Resolve",
-        "/Contents/MacOS/Resolve",
-    ):
-        r = subprocess.run(["pgrep", "-f", pattern],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if r.returncode == 0:
-            return True
-    r = subprocess.run(["pgrep", "-x", "Resolve"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    r = subprocess.run(
+        ["pgrep", "-f", "/DaVinci Resolve.app/Contents/MacOS/Resolve"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
     return r.returncode == 0
 
+
 def sync() -> None:
-    subprocess.run([sys.executable, str(SYNC)],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run([sys.executable, str(SYNC)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 
 def main() -> None:
     sync()
-    previous = resolve_running()
+    was_running = resolve_running()
     while True:
-        current = resolve_running()
-        if previous and not current:
+        running = resolve_running()
+        if was_running and not running:
             sync()
-        previous = current
-        time.sleep(2 if current else 5)
+        was_running = running
+        time.sleep(2 if running else 5)
+
 
 if __name__ == "__main__":
     main()
