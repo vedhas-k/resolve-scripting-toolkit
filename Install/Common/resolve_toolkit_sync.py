@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Pull GitHub -> local toolkit -> managed Resolve Script/LUT folders.
-
-Only Scripts/* and LUT/01_TRANSFORMS/* are managed. Everything else in the
-Resolve LUT folder is untouched. Existing managed files are backed up once.
-"""
+"""Sync only toolkit-owned Resolve scripts and LUT/01_TRANSFORMS."""
 from __future__ import annotations
 import json, os, shutil, subprocess, sys, time
 from pathlib import Path
@@ -13,13 +9,15 @@ BRANCH = "main"
 
 if os.name == "nt":
     BASE = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "Resolve Scripting Toolkit"
-    SCRIPTS_DEST = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / r"Blackmagic Design\DaVinci Resolve\Fusion\Scripts"
-    LUT_DEST = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / r"Blackmagic Design\DaVinci Resolve\LUT\01_TRANSFORMS"
+    ROOT = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "Blackmagic Design" / "DaVinci Resolve"
+    SCRIPTS_DEST = ROOT / "Fusion" / "Scripts"
+    LUT_DEST = ROOT / "Support" / "LUT" / "01_TRANSFORMS"
     GIT = shutil.which("git") or r"C:\Program Files\Git\cmd\git.exe"
 else:
     BASE = Path("/Library/Application Support/Resolve Scripting Toolkit")
-    SCRIPTS_DEST = Path("/Library/Application Support/Blackmagic Design/DaVinci Resolve/Fusion/Scripts")
-    LUT_DEST = Path("/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT/01_TRANSFORMS")
+    ROOT = Path("/Library/Application Support/Blackmagic Design/DaVinci Resolve")
+    SCRIPTS_DEST = ROOT / "Fusion" / "Scripts"
+    LUT_DEST = ROOT / "LUT" / "01_TRANSFORMS"
     GIT = shutil.which("git") or "/usr/bin/git"
 
 REPO = BASE / "repo"
@@ -43,7 +41,7 @@ def log(msg: str) -> None:
     print(line, flush=True)
 
 
-def run(args, check=True):
+def run(args, check=False):
     env = os.environ.copy()
     if KEY.exists() and KNOWN_HOSTS.exists():
         env["GIT_SSH_COMMAND"] = (
@@ -63,7 +61,7 @@ def ensure_repo() -> None:
         raise RuntimeError("Toolkit SSH credentials are not installed.")
     if not (REPO / ".git").exists():
         log("Cloning repository.")
-        r = run([GIT, "clone", "--branch", BRANCH, "--single-branch", REPO_SSH, str(REPO)], check=False)
+        r = run([GIT, "clone", "--branch", BRANCH, "--single-branch", REPO_SSH, str(REPO)])
         if r.returncode:
             raise RuntimeError("Git clone failed: " + (r.stderr or r.stdout).strip())
     else:
@@ -72,7 +70,7 @@ def ensure_repo() -> None:
             ([GIT, "-C", str(REPO), "reset", "--hard", f"origin/{BRANCH}"], "Git reset"),
             ([GIT, "-C", str(REPO), "clean", "-fd"], "Git clean"),
         ]:
-            r = run(args, check=False)
+            r = run(args)
             if r.returncode:
                 raise RuntimeError(f"{label} failed: " + (r.stderr or r.stdout).strip())
 
@@ -90,12 +88,13 @@ def save_manifest(paths: set[str]) -> None:
 
 
 def backup_existing(path: Path, relative: str) -> None:
-    if not path.exists() or not path.is_file():
+    if not path.is_file():
         return
     backup = BACKUPS / relative
     backup.parent.mkdir(parents=True, exist_ok=True)
     if not backup.exists():
         shutil.copy2(path, backup)
+        log(f"Backed up existing file: {path}")
 
 
 def deploy_tree(src_root: Path, dest_root: Path, prefix: str, new: set[str], old: set[str]) -> None:
