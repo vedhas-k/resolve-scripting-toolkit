@@ -1,3 +1,3 @@
-# macOS Installer
+# macOS Toolkit Installer
 
-Placeholder for the cross-platform Resolve toolkit bootstrap and updater.
+This directory contains the macOS bootstrap and synchronization installer for the Resolve Scripting Toolkit.
