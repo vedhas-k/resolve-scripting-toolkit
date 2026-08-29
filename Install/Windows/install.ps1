@@ -33,23 +33,43 @@ if (-not $Git) {
 }
 if (-not (Test-Path $Git)) { throw "Git could not be located." }
 
-$Python = "C:\Program Files\Python312\python.exe"
-$py = Find-CommandPath "py.exe"
-if (-not (Test-Path $Python) -and $py) {
-    $candidate = & $py -3.12 -c "import sys; print(sys.executable)" 2>$null
-    if ($LASTEXITCODE -eq 0 -and (Test-Path $candidate)) { $Python = $candidate.Trim() }
+function Find-Python312 {
+    $candidates = @(
+        "C:\Program Files\Python312\python.exe",
+        "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
+    )
+    foreach ($p in $candidates) { if (Test-Path $p) { return $p } }
+    $py = Find-CommandPath "py.exe"
+    if ($py) {
+        try {
+            $p = (& $py -3.12 -c "import sys; print(sys.executable)" 2>$null).Trim()
+            if ($p -and (Test-Path $p)) { return $p }
+        } catch {}
+    }
+    $python = Find-CommandPath "python.exe"
+    if ($python) {
+        try {
+            $v = (& $python --version 2>&1)
+            if ($v -match "Python 3\.12\.") { return $python }
+        } catch {}
+    }
+    return $null
 }
-if (-not (Test-Path $Python)) {
+
+$Python = Find-Python312
+if (-not $Python) {
     if (-not (Find-CommandPath "winget.exe")) { throw "Python 3.12 is missing and winget is unavailable." }
     winget install --id Python.Python.3.12 --exact --silent --accept-package-agreements --accept-source-agreements
+    Start-Sleep -Seconds 3
+    $Python = Find-Python312
 }
-if (-not (Test-Path $Python)) { throw "Python 3.12 could not be located after installation." }
+if (-not $Python) { throw "Python 3.12 could not be located after installation." }
 
 $sshKeygen = Join-Path $env:WINDIR "System32\OpenSSH\ssh-keygen.exe"
 $sshScan = Join-Path $env:WINDIR "System32\OpenSSH\ssh-keyscan.exe"
 if (-not (Test-Path $sshKeygen)) { throw "Windows OpenSSH ssh-keygen is required." }
 if (-not (Test-Path $Key)) {
-    & $sshKeygen -t ed25519 -N '""' -C "resolve-toolkit-$env:COMPUTERNAME" -f $Key
+    & $sshKeygen -t ed25519 -N "" -C "resolve-toolkit-$env:COMPUTERNAME" -f $Key
 }
 if (-not (Test-Path "$Key.pub")) { throw "SSH public key was not created." }
 if (-not (Test-Path $KnownHosts)) {
