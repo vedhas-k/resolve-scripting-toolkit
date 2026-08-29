@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Resolve Scripting Toolkit machine sync.
+"""Pull GitHub -> local toolkit -> managed Resolve Script/LUT folders.
 
-Pull-only: GitHub -> local clone -> Resolve Scripts/LUT directories.
-Existing non-toolkit files are preserved. Toolkit-managed files are tracked
-in a manifest so removed toolkit files can be retired safely.
+Only Scripts/* and LUT/01_TRANSFORMS/* are managed. Everything else in the
+Resolve LUT folder is untouched. Existing managed files are backed up once.
 """
 from __future__ import annotations
 import json, os, shutil, subprocess, sys, time
@@ -13,15 +12,14 @@ REPO_SSH = "git@github.com:vedhas-k/resolve-scripting-toolkit.git"
 BRANCH = "main"
 
 if os.name == "nt":
-    PROGRAMDATA = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData"))
-    BASE = PROGRAMDATA / "Resolve Scripting Toolkit"
-    SCRIPTS_DEST = PROGRAMDATA / r"Blackmagic Design\DaVinci Resolve\Fusion\Scripts"
-    LUT_DEST = PROGRAMDATA / r"Blackmagic Design\DaVinci Resolve\Support\LUT"
+    BASE = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "Resolve Scripting Toolkit"
+    SCRIPTS_DEST = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / r"Blackmagic Design\DaVinci Resolve\Fusion\Scripts"
+    LUT_DEST = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / r"Blackmagic Design\DaVinci Resolve\LUT\01_TRANSFORMS"
     GIT = shutil.which("git") or r"C:\Program Files\Git\cmd\git.exe"
 else:
     BASE = Path("/Library/Application Support/Resolve Scripting Toolkit")
     SCRIPTS_DEST = Path("/Library/Application Support/Blackmagic Design/DaVinci Resolve/Fusion/Scripts")
-    LUT_DEST = Path("/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT")
+    LUT_DEST = Path("/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT/01_TRANSFORMS")
     GIT = shutil.which("git") or "/usr/bin/git"
 
 REPO = BASE / "repo"
@@ -61,25 +59,22 @@ def ensure_repo() -> None:
     STATE.mkdir(parents=True, exist_ok=True)
     if not Path(GIT).exists():
         raise RuntimeError(f"Git not found: {GIT}")
-    if not KEY.exists():
-        raise RuntimeError(f"SSH key missing: {KEY}")
-    if not KNOWN_HOSTS.exists():
-        raise RuntimeError(f"known_hosts missing: {KNOWN_HOSTS}")
-
+    if not KEY.exists() or not KNOWN_HOSTS.exists():
+        raise RuntimeError("Toolkit SSH credentials are not installed.")
     if not (REPO / ".git").exists():
         log("Cloning repository.")
         r = run([GIT, "clone", "--branch", BRANCH, "--single-branch", REPO_SSH, str(REPO)], check=False)
         if r.returncode:
             raise RuntimeError("Git clone failed: " + (r.stderr or r.stdout).strip())
-        return
-
-    r = run([GIT, "-C", str(REPO), "fetch", "origin", BRANCH], check=False)
-    if r.returncode:
-        raise RuntimeError("Git fetch failed: " + (r.stderr or r.stdout).strip())
-    r = run([GIT, "-C", str(REPO), "reset", "--hard", f"origin/{BRANCH}"], check=False)
-    if r.returncode:
-        raise RuntimeError("Git reset failed: " + (r.stderr or r.stdout).strip())
-    run([GIT, "-C", str(REPO), "clean", "-fd"], check=False)
+    else:
+        for args, label in [
+            ([GIT, "-C", str(REPO), "fetch", "origin", BRANCH], "Git fetch"),
+            ([GIT, "-C", str(REPO), "reset", "--hard", f"origin/{BRANCH}"], "Git reset"),
+            ([GIT, "-C", str(REPO), "clean", "-fd"], "Git clean"),
+        ]:
+            r = run(args, check=False)
+            if r.returncode:
+                raise RuntimeError(f"{label} failed: " + (r.stderr or r.stdout).strip())
 
 
 def load_manifest() -> set[str]:
@@ -121,11 +116,11 @@ def deploy_tree(src_root: Path, dest_root: Path, prefix: str, new: set[str], old
 
 def remove_retired(old: set[str], new: set[str]) -> None:
     for key in sorted(old - new):
+        prefix, rel = key.split("/", 1)
+        root = SCRIPTS_DEST if prefix == "Scripts" else LUT_DEST
+        path = root / Path(rel)
         try:
-            prefix, rel = key.split("/", 1)
-            root = SCRIPTS_DEST if prefix == "Scripts" else LUT_DEST
-            path = root / Path(rel)
-            if path.exists() and path.is_file():
+            if path.is_file():
                 path.unlink()
                 log(f"Removed retired toolkit file: {path}")
         except Exception as exc:
@@ -136,9 +131,8 @@ def deploy() -> None:
     old = load_manifest()
     new: set[str] = set()
     for category in ("Utility", "Edit", "Color", "Deliver", "Fusion"):
-        deploy_tree(REPO / "Scripts" / category, SCRIPTS_DEST / category,
-                    f"Scripts/{category}", new, old)
-    deploy_tree(REPO / "LUT", LUT_DEST, "LUT", new, old)
+        deploy_tree(REPO / "Scripts" / category, SCRIPTS_DEST / category, f"Scripts/{category}", new, old)
+    deploy_tree(REPO / "LUT" / "01_TRANSFORMS", LUT_DEST, "LUT/01_TRANSFORMS", new, old)
     remove_retired(old, new)
     save_manifest(new)
 
@@ -152,7 +146,6 @@ def sync_once() -> int:
     except Exception as exc:
         log(f"SYNC FAILED: {exc}")
         return 1
-
 
 if __name__ == "__main__":
     sys.exit(sync_once())
