@@ -47,16 +47,15 @@ fi
 chmod 600 "$KEY"
 chmod 644 "$KEY.pub"
 
-if [[ ! -f "$KNOWN" ]]; then
-  KNOWN_TEMP="$(mktemp)"
-  trap 'rm -f "$KNOWN_TEMP"' EXIT
-  ssh-keyscan -p 443 -t ed25519 ssh.github.com > "$KNOWN_TEMP" 2>/dev/null
-  if ! ssh-keygen -lf "$KNOWN_TEMP" | grep -q "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU"; then
-    echo "ERROR: GitHub SSH host fingerprint could not be verified."
-    exit 1
-  fi
-  mv "$KNOWN_TEMP" "$KNOWN"
-  chmod 644 "$KNOWN"
+KNOWN_TEMP="$(mktemp)"
+trap 'rm -f "$KNOWN_TEMP"' EXIT
+ssh-keyscan -p 443 -t ed25519 ssh.github.com > "$KNOWN_TEMP" 2>/dev/null
+if ! ssh-keygen -lf "$KNOWN_TEMP" | grep -q "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU"; then
+  echo "ERROR: GitHub SSH host fingerprint could not be verified."
+  exit 1
+fi
+if [[ ! -f "$KNOWN" ]] || ! ssh-keygen -lf "$KNOWN" 2>/dev/null | grep -q "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU"; then
+  install -m 644 "$KNOWN_TEMP" "$KNOWN"
 fi
 
 echo ""
