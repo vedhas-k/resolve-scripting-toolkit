@@ -60,10 +60,12 @@ echo "Repository: https://github.com/vedhas-k/resolve-scripting-toolkit/settings
 read -r "REPLY?Press ENTER after adding the key, or Ctrl-C to stop: "
 
 export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KNOWN"
-if ! git ls-remote "$REPO" HEAD >/dev/null 2>&1; then
-  echo "ERROR: GitHub SSH authentication failed. Verify the deploy key has read access."
+AUTH_OUTPUT="$(git ls-remote "$REPO" HEAD 2>&1)" || {
+  echo "ERROR: GitHub could not access the repository with this deploy key."
+  echo "$AUTH_OUTPUT"
+  echo "Confirm that this exact public key is saved under this repository's Settings > Deploy keys."
   exit 3
-fi
+}
 
 INSTALLER_DIR="$(cd "$(dirname "$0")" && pwd)"
 cp "$INSTALLER_DIR/../Common/resolve_toolkit_sync.py" "$RUNTIME/"
