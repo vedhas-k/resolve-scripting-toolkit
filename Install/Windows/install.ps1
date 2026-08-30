@@ -68,12 +68,12 @@ if (-not $Python) { throw "Python 3.12 could not be located after installation."
 $sshKeygen = Join-Path $env:WINDIR "System32\OpenSSH\ssh-keygen.exe"
 $sshScan = Join-Path $env:WINDIR "System32\OpenSSH\ssh-keyscan.exe"
 if (-not (Test-Path $sshKeygen)) { throw "Windows OpenSSH ssh-keygen is required." }
+if (-not (Test-Path $sshScan)) { throw "Windows OpenSSH ssh-keyscan is required." }
 if (-not (Test-Path $Key)) {
     & $sshKeygen -t ed25519 -N "" -C "resolve-toolkit-$env:COMPUTERNAME" -f $Key
 }
 if (-not (Test-Path "$Key.pub")) { throw "SSH public key was not created." }
 if (-not (Test-Path $KnownHosts)) {
-    if (-not (Test-Path $sshScan)) { throw "Windows OpenSSH ssh-keyscan is required." }
     $knownHostsTemp = [System.IO.Path]::GetTempFileName()
     & $sshScan -p 443 -t ed25519 ssh.github.com | Out-File -Encoding ascii $knownHostsTemp
     $fingerprint = (& $sshKeygen -lf $knownHostsTemp 2>$null) -join [Environment]::NewLine
@@ -84,6 +84,8 @@ if (-not (Test-Path $KnownHosts)) {
     Move-Item -Force $knownHostsTemp $KnownHosts
 }
 
+$env:GIT_SSH_COMMAND = 'ssh -F NUL -o HostName=ssh.github.com -p 443 -i "' + $Key + '" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="' + $KnownHosts + '"'
+
 Write-Host ""
 Write-Host "=== ADD THIS READ-ONLY DEPLOY KEY TO GITHUB ==="
 Get-Content "$Key.pub"
@@ -91,7 +93,6 @@ Write-Host "==============================================="
 Write-Host "Repository: https://github.com/vedhas-k/resolve-scripting-toolkit/settings/keys"
 Read-Host "Press ENTER after adding the key"
 
-$env:GIT_SSH_COMMAND = 'ssh -o "HostName=ssh.github.com" -p 443 -i "' + $Key + '" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=' + $KnownHosts + '"'
 & $Git ls-remote $Repo HEAD 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "GitHub SSH authentication failed. Verify the read-only deploy key." }
 
