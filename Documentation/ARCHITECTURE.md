@@ -1,34 +1,23 @@
-# Architecture
+# ARCHITECTURE.md
 
 ## Purpose
-DaVinci Resolve scripting toolkit for color, conform, metadata and workflow automation.
 
-## Core Areas
+The toolkit distributes approved DaVinci Resolve scripts and LUTs so that managed colorist workstations remain consistent.
 
-### Scripts
-Resolve Lua and Python automation.
+```text
+Source of Truth
+      ↓
+Toolkit Repository
+      ↓
+Synchronization Process
+      ↓
+Managed Workstations
+```
 
-### Install
-Installer and deployment assets.
+GitHub `main` is the source of truth for the approved assets in this repository.
 
-### Documentation
-Project documentation and development notes.
+The synchronization process pulls those assets to managed workstations, restores missing managed files, and removes obsolete managed files when the repository says they are no longer approved.
 
-### LUT
-Supporting LUT assets.
+The repository distributes approved assets only. Script development, DCTL development, testing, LUT creation, validation, and other production workflows happen elsewhere.
 
-## Design Principles
-
-- Backwards compatible changes preferred.
-- Resolve 20+ support.
-- Non-destructive operations.
-- Clear logging and error handling.
-- Minimize external dependencies.
-
-## Future Modules
-
-- OCF / Proxy validation
-- Metadata management
-- Timeline automation
-- Render automation
-- Shipping workflow integrations
+The implementation is intentionally simple and limited to installation and synchronization.
