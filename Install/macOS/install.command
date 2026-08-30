@@ -4,7 +4,7 @@ set -euo pipefail
 REPO="git@github.com:vedhas-k/resolve-scripting-toolkit.git"
 BASE="/Library/Application Support/Resolve Scripting Toolkit"
 KEY="$BASE/ssh/id_ed25519"
-KNOWN="$BASE/ssh/known_hosts"
+KNOWN="$BASE/ssh/known_hosts_443"
 RUNTIME="$BASE/runtime"
 REPO_DIR="$BASE/repo"
 PYTHON_PKG_URL="https://www.python.org/ftp/python/3.12.10/python-3.12.10-macos11.pkg"
@@ -48,7 +48,14 @@ chmod 600 "$KEY"
 chmod 644 "$KEY.pub"
 
 if [[ ! -f "$KNOWN" ]]; then
-  ssh-keyscan -p 443 -H ssh.github.com > "$KNOWN" 2>/dev/null
+  KNOWN_TEMP="$(mktemp)"
+  trap 'rm -f "$KNOWN_TEMP"' EXIT
+  ssh-keyscan -p 443 -t ed25519 ssh.github.com > "$KNOWN_TEMP" 2>/dev/null
+  if ! ssh-keygen -lf "$KNOWN_TEMP" | grep -q "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU"; then
+    echo "ERROR: GitHub SSH host fingerprint could not be verified."
+    exit 1
+  fi
+  mv "$KNOWN_TEMP" "$KNOWN"
   chmod 644 "$KNOWN"
 fi
 
