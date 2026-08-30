@@ -54,7 +54,7 @@ if ! ssh-keygen -lf "$KNOWN_TEMP" | grep -q "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0z
   echo "ERROR: GitHub SSH host fingerprint could not be verified."
   exit 1
 fi
-if [[ ! -f "$KNOWN" ]] || ! ssh-keygen -lf "$KNOWN" 2>/dev/null | grep -q "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU"; then
+if [[ ! -f "$KNOWN" ]] || ! ssh-keygen -F "[ssh.github.com]:443" -f "$KNOWN" >/dev/null 2>&1 || ! ssh-keygen -lf "$KNOWN" 2>/dev/null | grep -q "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU"; then
   install -m 644 "$KNOWN_TEMP" "$KNOWN"
 fi
 
