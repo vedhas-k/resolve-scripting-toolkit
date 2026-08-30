@@ -48,10 +48,10 @@ def run(args, check=False):
             "ssh",
             "-o", "HostName=ssh.github.com",
             "-p", "443",
-            "-i", str(KEY),
+            "-i", f'"{KEY}"',
             "-o", "IdentitiesOnly=yes",
             "-o", "StrictHostKeyChecking=yes",
-            "-o", f"UserKnownHostsFile={KNOWN_HOSTS}",
+            "-o", f'UserKnownHostsFile="{KNOWN_HOSTS}"',
         ])
     return subprocess.run(args, text=True, capture_output=True, env=env, check=check)
 
