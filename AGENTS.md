@@ -1,54 +1,23 @@
-# Resolve Scripting Toolkit
+# AGENTS.md
 
-## Purpose
-DaVinci Resolve scripting toolkit for post-production, color, conform, media-management and workflow automation.
+## Project scope
 
-## Supported Environment
-- DaVinci Resolve 20+
-- macOS primary platform
-- Lua and Python
+This repository is only a synchronization toolkit for approved DaVinci Resolve scripts and LUTs across managed workstations.
 
-## Core Principles
-- Preserve existing behaviour unless explicitly instructed otherwise.
-- Prefer small, targeted changes over large refactors.
-- Avoid introducing external dependencies.
-- Maintain backwards compatibility whenever practical.
-- Do not rename or move files without approval.
+Script development, DCTL development, testing, validation, and other production work happen elsewhere.
 
-## Resolve Scripting Rules
-- Always check that Resolve, Project Manager, Project and Timeline objects exist before operating.
-- Handle nil values gracefully.
-- Fail safely and provide useful logging.
-- Timeline operations should be non-destructive.
-- Metadata and comments workflows must preserve existing user data.
+## Rules
 
-## Lua Standards
-- Keep scripts self-contained.
-- Use descriptive function names.
-- Add comments only where they improve maintainability.
-- Prefer readability over cleverness.
+- Keep the repository narrowly focused on synchronization.
+- Do not add features unrelated to synchronization.
+- Do not propose or add AI-agent systems.
+- Do not propose or add analytics.
+- Do not propose or add machine inventory systems.
+- Do not propose or add deployment dashboards.
+- Do not propose or add workflow engines or orchestration frameworks.
+- Do not propose or add package-management features.
+- Do not turn this repository into a development or testing environment.
+- Treat files under the managed asset directories as approved for deployment.
+- Prefer the simplest possible implementation that preserves reliable synchronization.
 
-## Git Workflow
-- One logical change per commit.
-- Do not force push.
-- Ask before deleting files.
-- Update documentation when behaviour changes.
-
-## Testing Checklist
-- Script loads without syntax errors.
-- Resolve API calls are validated.
-- Empty selections and missing clips are handled.
-- Existing workflows remain functional.
-
-## Repository Structure
-- Documentation/: user and developer documentation.
-- Install/: installation and deployment assets.
-- LUT/: LUT resources.
-- Scripts/: Resolve automation scripts.
-
-## Future Areas
-- Resolve workflow automation.
-- DCTL utilities.
-- Media management.
-- QC and verification tools.
-- Pipeline integration and automation.
+When a requirement can be met with a smaller implementation, use the smaller implementation.
