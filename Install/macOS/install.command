@@ -3,6 +3,7 @@ set -euo pipefail
 
 REPO="git@github.com:vedhas-k/resolve-scripting-toolkit.git"
 BASE="/Library/Application Support/Resolve Scripting Toolkit"
+SSH_BASE="/Library/ResolveToolkit"
 KEY="$BASE/ssh/id_ed25519"
 KNOWN="$BASE/ssh/known_hosts_443"
 RUNTIME="$BASE/runtime"
@@ -58,15 +59,20 @@ if [[ ! -f "$KNOWN" ]] || ! ssh-keygen -F "[ssh.github.com]:443" -f "$KNOWN" >/d
   install -m 644 "$KNOWN_TEMP" "$KNOWN"
 fi
 
+mkdir -p "$SSH_BASE"
+ln -sfn "$BASE/ssh" "$SSH_BASE/ssh"
+ln -sfn "$BASE/runtime" "$SSH_BASE/runtime"
+ln -sfn "$BASE/repo" "$SSH_BASE/repo"
+ln -sfn "$BASE/state" "$SSH_BASE/state"
+
+export GIT_SSH_COMMAND="ssh -F /dev/null -o HostName=ssh.github.com -p 443 -i $SSH_BASE/ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$SSH_BASE/ssh/known_hosts_443"
+
 echo ""
 echo "=== ADD THIS READ-ONLY DEPLOY KEY TO GITHUB ==="
 cat "$KEY.pub"
 echo "=================================================="
 echo "Repository: https://github.com/vedhas-k/resolve-scripting-toolkit/settings/keys"
 read -r "REPLY?Press ENTER after adding the key, or Ctrl-C to stop: "
-
-GIT_SSH_COMMAND="ssh -o HostName=ssh.github.com -p 443 -i \"$KEY\" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=\"$KNOWN\""
-export GIT_SSH_COMMAND
 
 AUTH_OUTPUT="$(git ls-remote "$REPO" HEAD 2>&1)" || {
   echo "ERROR: GitHub could not access the repository with this deploy key."
