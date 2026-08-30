@@ -91,7 +91,7 @@ Write-Host "==============================================="
 Write-Host "Repository: https://github.com/vedhas-k/resolve-scripting-toolkit/settings/keys"
 Read-Host "Press ENTER after adding the key"
 
-$env:GIT_SSH_COMMAND = 'ssh -o HostName=ssh.github.com -p 443 -i "' + $Key + '" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="' + $KnownHosts + '"'
+$env:GIT_SSH_COMMAND = 'ssh -o "HostName=ssh.github.com" -p 443 -i "' + $Key + '" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=' + $KnownHosts + '"'
 & $Git ls-remote $Repo HEAD 2>$null | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "GitHub SSH authentication failed. Verify the read-only deploy key." }
 
