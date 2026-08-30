@@ -5,7 +5,7 @@ $SSH = Join-Path $Base "ssh"
 $Runtime = Join-Path $Base "runtime"
 $RepoDir = Join-Path $Base "repo"
 $Key = Join-Path $SSH "id_ed25519"
-$KnownHosts = Join-Path $SSH "known_hosts"
+$KnownHosts = Join-Path $SSH "known_hosts_443"
 $ScriptRoot = Join-Path $env:ProgramData "Blackmagic Design\DaVinci Resolve\Fusion\Scripts"
 $LutRoot = Join-Path $env:ProgramData "Blackmagic Design\DaVinci Resolve\Support\LUT"
 
@@ -74,7 +74,14 @@ if (-not (Test-Path $Key)) {
 if (-not (Test-Path "$Key.pub")) { throw "SSH public key was not created." }
 if (-not (Test-Path $KnownHosts)) {
     if (-not (Test-Path $sshScan)) { throw "Windows OpenSSH ssh-keyscan is required." }
-    & $sshScan -p 443 -H ssh.github.com | Out-File -Encoding ascii $KnownHosts
+    $knownHostsTemp = [System.IO.Path]::GetTempFileName()
+    & $sshScan -p 443 -t ed25519 ssh.github.com | Out-File -Encoding ascii $knownHostsTemp
+    $fingerprint = (& $sshKeygen -lf $knownHostsTemp 2>$null) -join [Environment]::NewLine
+    if ($fingerprint -notmatch "SHA256:\+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU") {
+        Remove-Item -Force $knownHostsTemp
+        throw "GitHub SSH host fingerprint could not be verified."
+    }
+    Move-Item -Force $knownHostsTemp $KnownHosts
 }
 
 Write-Host ""
