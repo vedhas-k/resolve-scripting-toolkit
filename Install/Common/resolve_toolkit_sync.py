@@ -45,7 +45,7 @@ def run(args, check=False):
     env = os.environ.copy()
     if KEY.exists() and KNOWN_HOSTS.exists():
         env["GIT_SSH_COMMAND"] = (
-            f'ssh -i "{KEY}" -o IdentitiesOnly=yes '
+            f'ssh -o HostName=ssh.github.com -p 443 -i "{KEY}" -o IdentitiesOnly=yes '
             f'-o StrictHostKeyChecking=yes -o UserKnownHostsFile="{KNOWN_HOSTS}"'
         )
     return subprocess.run(args, text=True, capture_output=True, env=env, check=check)
