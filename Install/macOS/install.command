@@ -49,7 +49,7 @@ chmod 644 "$KEY.pub"
 
 KNOWN_TEMP="$(mktemp)"
 trap 'rm -f "$KNOWN_TEMP"' EXIT
-ssh-keyscan -p 443 -t ed25519 ssh.github.com > "$KNOWN_TEMP" 2>/dev/null
+ssh-keyscan -p 443 -t ed25519 ssh.github.com 2>/dev/null | sed 's/^ssh.github.com /[ssh.github.com]:443 /' > "$KNOWN_TEMP"
 if ! ssh-keygen -lf "$KNOWN_TEMP" | grep -q "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU"; then
   echo "ERROR: GitHub SSH host fingerprint could not be verified."
   exit 1
