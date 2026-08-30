@@ -1,62 +1,39 @@
 # Resolve Scripting Toolkit
 
-Private, cross-platform DaVinci Resolve toolkit for grading and conform workstations.
+This private repository is only a synchronization source for a predefined set of approved DaVinci Resolve scripts and LUTs across managed colorist workstations.
 
-## Structure
+## Scope
+
+The repository contains only approved deployment assets and the minimum installer and synchronization code required to keep managed workstations consistent.
+
+Script and LUT development, testing, validation, and other production workflows happen elsewhere.
+
+Only assets that are approved for workstation deployment belong here.
+
+The repository is intentionally simple: GitHub `main` is the source of truth, and each workstation pulls and deploys the managed assets.
+
+## Managed assets
 
 ```text
-resolve-scripting-toolkit/
-├── Scripts/
-│   ├── Utility/
-│   ├── Edit/
-│   ├── Color/
-│   ├── Deliver/
-│   └── Fusion/
-├── LUT/
-│   └── 01_TRANSFORMS/
-│       ├── DWG/
-│       └── UTILITY/
-├── Install/
-│   ├── Common/
-│   ├── macOS/
-│   └── Windows/
-├── Documentation/
-└── README.md
+Scripts/
+├── Utility/
+├── Edit/
+├── Color/
+├── Deliver/
+└── Fusion/
+
+LUT/
+└── 01_TRANSFORMS/
+    ├── DWG/
+    └── UTILITY/
 ```
 
-## Deployment model
+Only `LUT/01_TRANSFORMS/` is managed under the Resolve LUT directory. Other local Resolve LUT content is outside the toolkit scope and is left untouched.
 
-GitHub `main` is the source of truth. Each workstation has a unique, read-only SSH deploy key and a machine-local clone.
+## Installation and synchronization
 
-The toolkit runtime is Python 3.12. The machine agent performs one sync when it starts and another immediately after DaVinci Resolve changes from running to not running. It does not poll GitHub every five minutes.
+Platform installers are provided under `Install/` for macOS and Windows. The workstation runtime pulls `main`, deploys the approved scripts and LUTs, restores missing managed files, and retires managed files removed from the repository.
 
-Toolkit scripts are deployed into Resolve's system-wide Scripts location and toolkit LUTs into Resolve's system-wide LUT location. Existing unrelated files are preserved. Toolkit-managed files are tracked by a local manifest so files removed from GitHub can be retired without deleting unrelated Resolve files.
+The synchronization process runs at startup and after DaVinci Resolve closes. There is no workstation-to-GitHub push path.
 
-## First-time installation
-
-### macOS
-
-Run `Install/macOS/install.command` as the one-time bootstrap installer. It checks Git, installs Python 3.12 when necessary, creates a unique machine SSH key, verifies GitHub access, clones the repository, performs the first deployment and installs a system launchd watcher.
-
-### Windows
-
-Run `Install/Windows/install.ps1` as Administrator. It checks/installs Git and Python 3.12, creates a unique machine SSH key, verifies GitHub access, clones the repository, performs the first deployment and installs a SYSTEM scheduled task.
-
-For both platforms, the public SSH key is displayed by the installer. Add it to the repository's **Settings → Deploy keys** with **read-only** access before continuing.
-
-## Update behavior
-
-A workstation pulls `main` and deploys the repository contents:
-
-- once when the updater starts;
-- once after every Resolve close.
-
-There is no workstation-to-GitHub push path.
-
-## Resolve menu behavior
-
-Resolve enumerates scripts from its Scripts directories at startup. After installing or adding a new script, restart Resolve once so the new menu item is enumerated.
-
-## Documentation
-
-See `Documentation/INSTALLATION.md` for the full onboarding and security model.
+Keep this repository narrowly focused on synchronization. Do not use it as a script or DCTL development environment.
