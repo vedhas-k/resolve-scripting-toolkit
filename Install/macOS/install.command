@@ -48,7 +48,7 @@ chmod 600 "$KEY"
 chmod 644 "$KEY.pub"
 
 if [[ ! -f "$KNOWN" ]]; then
-  ssh-keyscan -H github.com > "$KNOWN" 2>/dev/null
+  ssh-keyscan -p 443 -H ssh.github.com > "$KNOWN" 2>/dev/null
   chmod 644 "$KNOWN"
 fi
 
@@ -59,7 +59,7 @@ echo "=================================================="
 echo "Repository: https://github.com/vedhas-k/resolve-scripting-toolkit/settings/keys"
 read -r "REPLY?Press ENTER after adding the key, or Ctrl-C to stop: "
 
-export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KNOWN"
+export GIT_SSH_COMMAND="ssh -o HostName=ssh.github.com -p 443 -i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KNOWN"
 AUTH_OUTPUT="$(git ls-remote "$REPO" HEAD 2>&1)" || {
   echo "ERROR: GitHub could not access the repository with this deploy key."
   echo "$AUTH_OUTPUT"
