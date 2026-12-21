@@ -1,0 +1,32 @@
+// Helper function to encode Linear data into DaVinci Intermediate
+__DEVICE__ float lin_to_di(float x) 
+{
+    // Official DaVinci Intermediate piecewise constants
+    if (x <= 0.00262409f) {
+        return x * 10.44426855f;
+    } else {
+        return (_log2f(x + 0.0075f) + 7.0f) * 0.07329248f;
+    }
+}
+
+// Standard Transform entry function for DaVinci Resolve YRGB projects
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    // Step 1: Matrix Transform from Rec.709 Linear to CIE XYZ (D65)
+    float xyz_x = p_R * 0.4124564f + p_G * 0.3575761f + p_B * 0.1804375f;
+    float xyz_y = p_R * 0.2126729f + p_G * 0.7151522f + p_B * 0.0721750f;
+    float xyz_z = p_R * 0.0193339f + p_G * 0.1191920f + p_B * 0.9503041f;
+
+    // Step 2: Matrix Transform from CIE XYZ (D65) to DaVinci Wide Gamut Linear
+    float dwg_r = xyz_x * 1.5166720f + xyz_y * -0.2814780f + xyz_z * -0.1469640f;
+    float dwg_g = xyz_x * -0.4649170f + xyz_y * 1.2514240f + xyz_z * 0.1748850f;
+    float dwg_b = xyz_x * 0.0648490f + xyz_y * 0.1091390f + xyz_z * 0.7614150f;
+
+    // Step 3: Transfer function: Apply Linear to DaVinci Intermediate curve on each channel
+    float di_r = lin_to_di(dwg_r);
+    float di_g = lin_to_di(dwg_g);
+    float di_b = lin_to_di(dwg_b);
+
+    // Return the final formatted pixel
+    return make_float3(di_r, di_g, di_b);
+}

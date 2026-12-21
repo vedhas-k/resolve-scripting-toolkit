@@ -1,0 +1,54 @@
+// =====================================================================
+// Pure Matrix CST: Rec.709 / Gamma 2.4 (Inverse OOTF) to DWG / Intermediate
+// Tone Mapping: None
+// Gamut Mapping: None
+// OOTF: Inverse Rec.709 OOTF (Resolve Parity Matching)
+// =====================================================================
+
+// Step 1: Decode display-referred Gamma 2.4 + Inverse OOTF to Scene Linear
+__DEVICE__ float rec709_inverse_ootf(float v) 
+{
+    // The combination of Gamma 2.4 decode and Inverse OOTF reduces 
+    // exactly to the standard ITU-R BT.709 Inverse OETF.
+    if (v < 0.081f) {
+        return v / 4.5f;
+    } else {
+        return _powf((v + 0.099f) / 1.099f, 1.0f / 0.45f);
+    }
+}
+
+// Step 2: Encode Scene Linear to DaVinci Intermediate
+__DEVICE__ float lin_to_di(float x) 
+{
+    // Official DaVinci Intermediate piecewise constants
+    if (x <= 0.00262409f) {
+        return x * 10.44426855f;
+    } else {
+        return (_log2f(x + 0.0075f) + 7.0f) * 0.07329248f;
+    }
+}
+
+// Main Transform Entry Function for DaVinci Resolve YRGB Projects
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    float3 rgb = make_float3(p_R, p_G, p_B);
+
+    // 1. Linearize the Input Curve (Gamma 2.4 + Inverse OOTF to Scene Linear)
+    rgb.x = rec709_inverse_ootf(rgb.x);
+    rgb.y = rec709_inverse_ootf(rgb.y);
+    rgb.z = rec709_inverse_ootf(rgb.z);
+
+    // 2. Matrix Transform from Rec.709 Linear to DaVinci Wide Gamut Linear
+    // Calculated directly from exact CIE 1931 xy chromaticity coordinates (D65)
+    float r =  0.562767456f * rgb.x + 0.323516589f * rgb.y + 0.113715955f * rgb.z;
+    float g =  0.077754635f * rgb.x + 0.749577346f * rgb.y + 0.172668019f * rgb.z;
+    float b =  0.064669200f * rgb.x + 0.191998692f * rgb.y + 0.743332108f * rgb.z;
+
+    // 3. Apply Output Log Curve Conversion (DaVinci Intermediate)
+    rgb.x = lin_to_di(r);
+    rgb.y = lin_to_di(g);
+    rgb.z = lin_to_di(b);
+
+    // Return the final wide-gamut log pixel
+    return rgb;
+}

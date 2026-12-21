@@ -1,0 +1,60 @@
+// =====================================================================
+// Pure Matrix CST: Apple Log (Rec.2020) to DaVinci Wide Gamut / Intermediate
+// Tone Mapping: None
+// Gamut Mapping: None
+// OOTF: None
+// =====================================================================
+
+// Step 1: Decode Apple Log Curve to Normalized Scene Linear Light
+__DEVICE__ float apple_log_to_lin(float p) 
+{
+    // Official mathematical constants from Apple Log Profile Specifications
+    const float R_0   = -0.05641088f;
+    const float c     = 47.28711236f;
+    const float beta  = 0.00964052f;
+    const float gamma = 0.08550479f;
+    const float delta = 0.69336945f;
+    const float P_t   = 0.20855532f; // Curve intersection split point
+
+    if (p >= P_t) {
+        return _powf(2.0f, (p - delta) / gamma) - beta;
+    } else if (p >= 0.0f) {
+        return _sqrtf(p / c) + R_0;
+    } else {
+        return R_0;
+    }
+}
+
+// Step 2: Encode Scene Linear Light into DaVinci Intermediate Log
+__DEVICE__ float lin_to_di(float x) 
+{
+    if (x <= 0.00262409f) {
+        return x * 10.44426855f;
+    } else {
+        return (_log2f(x + 0.0075f) + 7.0f) * 0.07329248f;
+    }
+}
+
+// Main Transform Engine
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    float3 rgb = make_float3(p_R, p_G, p_B);
+
+    // 1. Linearize the Input Curve (Apple Log to Scene Linear)
+    rgb.x = apple_log_to_lin(rgb.x);
+    rgb.y = apple_log_to_lin(rgb.y);
+    rgb.z = apple_log_to_lin(rgb.z);
+
+    // 2. Matrix Transform from Apple Wide Gamut (Rec.2020) to DaVinci Wide Gamut
+    // Calculated directly from exact CIE 1931 xy chromaticity coordinates (D65)
+    float r = rgb.x * 0.892112121f + rgb.y * 0.024369176f + rgb.z * 0.083518703f;
+    float g = rgb.x * 0.032616602f + rgb.y * 0.786137517f + rgb.z * 0.181245881f;
+    float b = rgb.x * 0.069977051f + rgb.y * 0.104749492f + rgb.z * 0.825273457f;
+
+    // 3. Apply Output Log Curve Conversion (DaVinci Intermediate)
+    rgb.x = lin_to_di(r);
+    rgb.y = lin_to_di(g);
+    rgb.z = lin_to_di(b);
+
+    return rgb;
+}

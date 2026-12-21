@@ -1,0 +1,56 @@
+// =====================================================================
+// Pure Matrix CST: Sony S-Gamut3 / S-Log3 to DaVinci Wide Gamut / Intermediate
+// Tone Mapping: None
+// Gamut Mapping: None
+// OOTF: None
+// =====================================================================
+
+// Step 1: Decode Sony S-Log3 to Linear Scene Light
+__DEVICE__ float slog3_to_lin(float x) 
+{
+    // Exact mathematical split point for 10-bit raw code values (171.2102946929 / 1023.0)
+    const float cut = 0.167360992f; 
+
+    if (x >= cut) {
+        // Restored official Sony 0.19f scaling and 0.01f offset matching native CST
+        return _powf(10.0f, ((x * 1023.0f - 420.0f) / 261.5f)) * 0.19f - 0.01f;
+    } else {
+        return (x * 1023.0f - 95.0f) * 0.01125f / 76.210294693f;
+    }
+}
+
+// Step 2: Encode Scene Linear Light into DaVinci Intermediate Log
+__DEVICE__ float lin_to_di(float x) 
+{
+    // Official DaVinci Intermediate piecewise constants
+    if (x <= 0.00262409f) {
+        return x * 10.44426855f;
+    } else {
+        // Safe-guarded argument protects near-black out-of-bounds metrics from producing NaN artifacts
+        return (_log2f(_fmaxf(x + 0.0075f, 0.000001f)) + 7.0f) * 0.07329248f;
+    }
+}
+
+// Main Transform Engine (Single-Stage High Precision Gamut Rotation)
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    float3 rgb = make_float3(p_R, p_G, p_B);
+
+    // 1. Linearize the Input Curve (Pure S-Log3 Decompression)
+    rgb.x = slog3_to_lin(rgb.x);
+    rgb.y = slog3_to_lin(rgb.y);
+    rgb.z = slog3_to_lin(rgb.z);
+
+    // 2. Direct S-Gamut3 to DaVinci Wide Gamut Matrix Rotation
+    // Exact direct coefficients eliminate roundoff tracking anomalies
+    float r = rgb.x * 0.996650042f + rgb.y * -0.026739524f + rgb.z * 0.030089482f;
+    float g = rgb.x * 0.008962001f + rgb.y * 0.925300630f + rgb.z * 0.065737368f;
+    float b = rgb.x * 0.068020421f + rgb.y * 0.097704869f + rgb.z * 0.834274710f;
+
+    // 3. Apply Output Log Curve Conversion (DaVinci Intermediate)
+    rgb.x = lin_to_di(r);
+    rgb.y = lin_to_di(g);
+    rgb.z = lin_to_di(b);
+
+    return rgb;
+}

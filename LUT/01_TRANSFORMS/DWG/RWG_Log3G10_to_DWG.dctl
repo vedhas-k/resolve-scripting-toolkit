@@ -1,0 +1,47 @@
+// =====================================================================
+// Pure Matrix CST: REDWideGamutRGB / RED Log3G10 to DaVinci Wide Gamut / Intermediate
+// Tone Mapping: None | Gamut Mapping: None | OOTF: None
+// =====================================================================
+
+// Helper function: Decode RED Log3G10 to Linear Scene Light
+__DEVICE__ float log3g10_to_lin(float val) {
+    return (val < 0.0f) ? 
+        (val / 15.1927f) - 0.01f : 
+        (_powf(10.0f, val / 0.224282f) - 1.0f) / 155.975327f - 0.01f;
+}
+
+// Helper function: Encode Linear data into DaVinci Intermediate
+__DEVICE__ float lin_to_di(float x) 
+{
+    if (x <= 0.00262409f) {
+        return x * 10.44426855f;
+    } else {
+        return (_log2f(x + 0.0075f) + 7.0f) * 0.07329248f;
+    }
+}
+
+// Standard Transform entry function for DaVinci Resolve YRGB projects
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    // Step 0: Linearize the Input Curve (RED Log3G10 to Scene Linear)
+    float lin_r = log3g10_to_lin(p_R);
+    float lin_g = log3g10_to_lin(p_G);
+    float lin_b = log3g10_to_lin(p_B);
+
+    // Step 1: Matrix Transform from REDWideGamutRGB Linear to CIE XYZ (D65)
+    float xyz_x = lin_r * 0.7352752f + lin_g * 0.0686094f + lin_b * 0.1465713f;
+    float xyz_y = lin_r * 0.2866941f + lin_g * 0.8429791f + lin_b * -0.1296732f;
+    float xyz_z = lin_r * -0.0796809f + lin_g * -0.3473432f + lin_b * 1.5160818f;
+
+    // Step 2: Matrix Transform from CIE XYZ (D65) to DaVinci Wide Gamut Linear
+    float dwg_r = xyz_x * 1.5166720f + xyz_y * -0.2814780f + xyz_z * -0.1469640f;
+    float dwg_g = xyz_x * -0.4649170f + xyz_y * 1.2514240f + xyz_z * 0.1748850f;
+    float dwg_b = xyz_x * 0.0648490f + xyz_y * 0.1091390f + xyz_z * 0.7614150f;
+
+    // Step 3: Transfer function: Apply Linear to DaVinci Intermediate log curve
+    float di_r = lin_to_di(dwg_r);
+    float di_g = lin_to_di(dwg_g);
+    float di_b = lin_to_di(dwg_b);
+
+    return make_float3(di_r, di_g, di_b);
+}

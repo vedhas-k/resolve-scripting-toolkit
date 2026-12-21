@@ -1,0 +1,54 @@
+// =====================================================================
+// Pure Matrix CST: Sony S-Gamut3.Cine / S-Log3 to DaVinci Wide Gamut / Intermediate
+// Tone Mapping: None
+// Gamut Mapping: None
+// OOTF: None
+// =====================================================================
+
+// 1. Helper function: Decode Sony S-Log3 to Linear
+__DEVICE__ float slog3_to_lin(float x) 
+{
+    if (x >= 0.167361f) {
+        return _powf(10.0f, ((x * 1023.0f - 420.0f) / 261.5f)) * 0.19f - 0.01f;
+    } else {
+        return (x * 1023.0f - 95.0f) * 0.01125f / (171.2102946929f - 95.0f);
+    }
+}
+
+// 2. Helper function: Encode Linear into DaVinci Intermediate
+__DEVICE__ float lin_to_di(float x) 
+{
+    // Official DaVinci Intermediate piecewise constants
+    if (x <= 0.00262409f) {
+        return x * 10.44426855f;
+    } else {
+        return (_log2f(x + 0.0075f) + 7.0f) * 0.07329248f;
+    }
+}
+
+// Main Transform Entry Function for DaVinci Resolve YRGB
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    // Step 1: Decode S-Log3 to Linear Scene Light
+    float lin_r = slog3_to_lin(p_R);
+    float lin_g = slog3_to_lin(p_G);
+    float lin_b = slog3_to_lin(p_B);
+
+    // Step 2: Matrix Transform from S-Gamut3.Cine to CIE XYZ (D65)
+    float xyz_x = lin_r * 0.59908392f + lin_g * 0.24892552f + lin_b * 0.10244649f;
+    float xyz_y = lin_r * 0.21507582f + lin_g * 0.88506850f + lin_b * -0.10014432f;
+    float xyz_z = lin_r * -0.03206585f + lin_g * -0.02765839f + lin_b * 1.14878199f;
+
+    // Step 3: Matrix Transform from CIE XYZ (D65) to DaVinci Wide Gamut Linear
+    float dwg_r = xyz_x * 1.5166720f + xyz_y * -0.2814780f + xyz_z * -0.1469640f;
+    float dwg_g = xyz_x * -0.4649170f + xyz_y * 1.2514240f + xyz_z * 0.1748850f;
+    float dwg_b = xyz_x * 0.0648490f + xyz_y * 0.1091390f + xyz_z * 0.7614150f;
+
+    // Step 4: Encode Linear DWG to DaVinci Intermediate Log
+    float di_r = lin_to_di(dwg_r);
+    float di_g = lin_to_di(dwg_g);
+    float di_b = lin_to_di(dwg_b);
+
+    // Return the final converted pixel mapping
+    return make_float3(di_r, di_g, di_b);
+}

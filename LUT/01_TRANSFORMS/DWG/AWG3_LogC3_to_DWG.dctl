@@ -1,0 +1,51 @@
+// =====================================================================
+// Pure Matrix CST: ARRI Wide Gamut 3 / LogC3 to DaVinci Wide Gamut / Intermediate
+// Tone Mapping: None | Gamut Mapping: None | OOTF: None
+// =====================================================================
+
+// Helper function: Decode ARRI LogC3 (EI 800 nominal) to Linear Scene Light
+__DEVICE__ float logc3_to_lin(float x) 
+{
+    if (x > 0.1496582f) {
+        return (_powf(10.0f, (x - 0.385537f) / 0.247189f) - 0.052272f) / 5.555556f;
+    } else {
+        return (x - 0.092809f) / 5.367655f;
+    }
+}
+
+// Helper function: Encode Linear data into DaVinci Intermediate
+__DEVICE__ float lin_to_di(float x) 
+{
+    if (x <= 0.00262409f) {
+        return x * 10.44426855f;
+    } else {
+        return (_log2f(x + 0.0075f) + 7.0f) * 0.07329248f;
+    }
+}
+
+// Standard Transform entry function for DaVinci Resolve YRGB projects
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    // Step 1: Linearize the Input Curve (ARRI LogC3 to Scene Linear)
+    float lin_r = logc3_to_lin(p_R);
+    float lin_g = logc3_to_lin(p_G);
+    float lin_b = logc3_to_lin(p_B);
+
+    // Step 2: Matrix Transform from ARRI Wide Gamut 3 Linear to CIE XYZ (D65)
+    float xyz_x = lin_r * 0.6380076f + lin_g * 0.2147039f + lin_b * 0.0977445f;
+    float xyz_y = lin_r * 0.2919538f + lin_g * 0.8238410f + lin_b * -0.1157948f;
+    float xyz_z = lin_r * 0.0027983f + lin_g * -0.0670342f + lin_b * 1.1532937f;
+
+    // Step 3: Matrix Transform from CIE XYZ (D65) to DaVinci Wide Gamut Linear
+    float dwg_r = xyz_x * 1.5166720f + xyz_y * -0.2814780f + xyz_z * -0.1469636f;
+    float dwg_g = xyz_x * -0.4649171f + xyz_y * 1.2514238f + xyz_z * 0.1748846f;
+    float dwg_b = xyz_x * 0.0648490f + xyz_y * 0.1091393f + xyz_z * 0.7614146f;
+
+    // Step 4: Transfer function: Apply Linear to DaVinci Intermediate log curve
+    float di_r = lin_to_di(dwg_r);
+    float di_g = lin_to_di(dwg_g);
+    float di_b = lin_to_di(dwg_b);
+
+    // Return the final formatted wide-gamut pixel
+    return make_float3(di_r, di_g, di_b);
+}

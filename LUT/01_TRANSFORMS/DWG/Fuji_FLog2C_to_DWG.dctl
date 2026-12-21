@@ -1,0 +1,58 @@
+// =====================================================================
+// Pure Matrix CST: Fujifilm F-Gamut C (F-Gamut 2) / F-Log2 to DWG / DI
+// Tone Mapping: None
+// Gamut Mapping: None
+// OOTF: None
+// =====================================================================
+
+// Step 1: Decode Fujifilm F-Log2 to Scene Linear Light
+__DEVICE__ float flog2_to_lin(float x) 
+{
+    const float a = 5.555556f;
+    const float b = 0.064829f;
+    const float c = 0.245281f;
+    const float d = 0.384316f;
+    const float e = 8.799461f;
+    const float f = 0.092864f;
+    const float cut2 = 0.100686685f; // Precise mathematical intersection point
+
+    if (x >= cut2) {
+        return (_powf(10.0f, (x - d) / c) - b) / a;
+    } else {
+        return (x - f) / e;
+    }
+}
+
+// Step 2: Encode Scene Linear Light into DaVinci Intermediate Log
+__DEVICE__ float lin_to_di(float x) 
+{
+    if (x <= 0.00262409f) {
+        return x * 10.44426855f;
+    } else {
+        return (_log2f(x + 0.0075f) + 7.0f) * 0.07329248f;
+    }
+}
+
+// Main Transform Engine
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    float3 rgb = make_float3(p_R, p_G, p_B);
+
+    // 1. Linearize the Input Curve (F-Log2 Decompression)
+    rgb.x = flog2_to_lin(rgb.x);
+    rgb.y = flog2_to_lin(rgb.y);
+    rgb.z = flog2_to_lin(rgb.z);
+
+    // 2. Direct F-Gamut C to DaVinci Wide Gamut Matrix Rotation
+    // Lossless translation matching native Resolve coefficients exactly
+    float r = rgb.x * 1.116848061f + rgb.y * -0.178446970f + rgb.z * 0.061598909f;
+    float g = rgb.x * -0.010282884f + rgb.y * 0.919171440f + rgb.z * 0.091111444f;
+    float b = rgb.x * 0.082289207f + rgb.y * 0.082275056f + rgb.z * 0.835435736f;
+
+    // 3. Apply Output Log Curve Conversion (DaVinci Intermediate)
+    rgb.x = lin_to_di(r);
+    rgb.y = lin_to_di(g);
+    rgb.z = lin_to_di(b);
+
+    return rgb;
+}
