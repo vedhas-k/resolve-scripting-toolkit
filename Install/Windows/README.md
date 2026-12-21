@@ -2,7 +2,7 @@
 
 Run `install.ps1` on the machine being enrolled.
 
-The installer uses the documented system-wide DaVinci Resolve locations, installs/verifies Git and Python 3.12, generates a unique read-only SSH deploy-key pair for the machine, clones the private repository into `%PROGRAMDATA%\Resolve Scripting Toolkit\repo`, deploys toolkit-managed Scripts and LUTs, and installs a SYSTEM scheduled task.
+The installer uses the documented system-wide DaVinci Resolve locations, installs/verifies Git and Python 3.12, generates a unique read-only SSH deploy-key pair for the machine, clones the repository into `%PROGRAMDATA%\Resolve Scripting Toolkit\repo`, deploys toolkit-managed Scripts and LUTs, and installs a SYSTEM scheduled task.
 
 The watcher performs one sync at service startup and another immediately after DaVinci Resolve closes. It does not poll GitHub while Resolve is running.
 
