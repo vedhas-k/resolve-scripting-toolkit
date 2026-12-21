@@ -1,0 +1,57 @@
+// =====================================================================
+// Pure Matrix CST: ARRI Wide Gamut 4 / LogC4 to DaVinci Wide Gamut / Intermediate
+// Tone Mapping: None
+// OOTF: None
+// Sanitization: Output-Level Bulletproof NaN / Infinity Filter
+// =====================================================================
+
+// Step 1: Decode ARRI LogC4 to Scene Linear
+__DEVICE__ float log_to_linear(float val) {
+    return (val < 0.0f) ? 
+        (val / 8.41098863f) - 0.01805711f : 
+        (_powf(2.0f, 14.0f * (val - 0.09286412f) / 0.9071358f + 6.0f) - 64.0f) / 2231.8263f;
+}
+
+// Step 2: Encode Scene Linear to DaVinci Intermediate (Official Parameters)
+__DEVICE__ float linear_to_log(float val) {
+    return (val <= 0.00262409f) ? 
+        val * 10.44426855f : 
+        (_log2f(_fmaxf(val + 0.0075f, 0.000001f)) + 7.0f) * 0.07329248f;
+}
+
+// Main Transform Engine
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B) 
+{
+    float3 rgb = make_float3(p_R, p_G, p_B);
+
+    // 1. Linearize the Source Input (LogC4)
+    rgb.x = log_to_linear(rgb.x);
+    rgb.y = log_to_linear(rgb.y);
+    rgb.z = log_to_linear(rgb.z);
+
+    // 2. Perform Primary Gamut Transformation Matrix (AWG4 to DWG)
+    float r =  0.997395940f * rgb.x - 0.023165015f * rgb.y + 0.025769075f * rgb.z;
+    float g = -0.009183081f * rgb.x + 0.917632035f * rgb.y + 0.091551047f * rgb.z;
+    float b =  0.073487992f * rgb.x + 0.093704798f * rgb.y + 0.832807210f * rgb.z;
+    rgb = make_float3(r, g, b);
+
+    // 3. Apply Output Curve Conversion (DaVinci Intermediate)
+    rgb.x = linear_to_log(rgb.x);
+    rgb.y = linear_to_log(rgb.y);
+    rgb.z = linear_to_log(rgb.z);
+
+    // -----------------------------------------------------------------
+    // STEP 4: LAST-LINE SAFETY NET (Output Sanitizer)
+    // -----------------------------------------------------------------
+    // Detects NaNs via self-equality, and targets infinities/hot pixels 
+    // that exceed the sane boundary of a DaVinci Intermediate container (normally 0.0 - 1.0)
+    bool r_bad = (rgb.x != rgb.x) || !(rgb.x >= -0.5f || rgb.x < 2.0f) || (_fabs(rgb.x) > 10.0f);
+    bool g_bad = (rgb.y != rgb.y) || !(rgb.y >= -0.5f || rgb.y < 2.0f) || (_fabs(rgb.y) > 10.0f);
+    bool b_bad = (rgb.z != rgb.z) || !(rgb.z >= -0.5f || rgb.z < 2.0f) || (_fabs(rgb.z) > 10.0f);
+
+    if (r_bad || g_bad || b_bad) {
+        return make_float3(0.0f, 0.0f, 0.0f); // Force any broken pixel down to solid black
+    }
+
+    return rgb;
+}

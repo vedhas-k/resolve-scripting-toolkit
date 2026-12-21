@@ -1,0 +1,49 @@
+// =====================================================================
+// Pure Matrix CST: ACES AP1 (Linear) to DaVinci Wide Gamut / Intermediate
+// Tone Mapping: None
+// Gamut Mapping: None
+// OOTF: None
+// =====================================================================
+
+// --- CHROMATIC ADAPTATION CONFIGURATION ---
+// Set to 1 for Bradford adaptation (Resolve standard default)
+// Set to 2 for CAT02 adaptation (Newer color-science pipelines)
+#define CHROMATIC_ADAPTATION_MODE 1
+
+// Helper function to encode Linear data into DaVinci Intermediate Log
+__DEVICE__ float linear_to_log_di(float x) 
+{
+    if (x <= 0.00262409f) {
+        return x * 10.44426855f;
+    } else {
+        // Safe-guard against negative noise-floor coordinates clipping to NaN
+        return (_log2f(_fmaxf(x + 0.0075f, 0.000001f)) + 7.0f) * 0.07329248f;
+    }
+}
+
+// Main Transform Engine
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    float3 rgb = make_float3(p_R, p_G, p_B);
+    float dwg_r, dwg_g, dwg_b;
+
+    // 1. Single-Stage Chromatic Adaptation (ACES D60 -> DWG D65)
+    #if (CHROMATIC_ADAPTATION_MODE == 1)
+        // Native Resolve Bradford Adaptation Matrix
+        dwg_r = rgb.x * 0.914677530f + rgb.y * 0.004479060f + rgb.z * 0.080843410f;
+        dwg_g = rgb.x * 0.030793750f + rgb.y * 0.784505350f + rgb.z * 0.184700900f;
+        dwg_b = rgb.x * 0.067412760f + rgb.y * 0.082955440f + rgb.z * 0.849631810f;
+    #elif (CHROMATIC_ADAPTATION_MODE == 2)
+        // Native Resolve CAT02 Adaptation Matrix
+        dwg_r = rgb.x * 0.914854960f + rgb.y * 0.002844570f + rgb.z * 0.082300470f;
+        dwg_g = rgb.x * 0.031184510f + rgb.y * 0.783316310f + rgb.z * 0.185499180f;
+        dwg_b = rgb.x * 0.067400180f + rgb.y * 0.085586090f + rgb.z * 0.847013730f;
+    #endif
+
+    // 2. Apply Output Log Curve Conversion (DaVinci Intermediate)
+    rgb.x = linear_to_log_di(dwg_r);
+    rgb.y = linear_to_log_di(dwg_g);
+    rgb.z = linear_to_log_di(dwg_b);
+
+    return rgb;
+}

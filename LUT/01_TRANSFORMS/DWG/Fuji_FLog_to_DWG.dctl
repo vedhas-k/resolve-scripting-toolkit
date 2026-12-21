@@ -1,0 +1,59 @@
+// =====================================================================
+// Pure Matrix CST: Fujifilm F-Gamut C / F-Log to DWG / Intermediate
+// Tone Mapping: None
+// Gamut Mapping: None
+// OOTF: None
+// =====================================================================
+
+// Step 1: Decode Standard Fujifilm F-Log to Linear Scene Light
+__DEVICE__ float flog_to_lin(float x) 
+{
+    // Standard mathematical constants from modern unified Fujifilm F-Log specifications
+    const float a = 0.555556f;
+    const float b = 0.009468f;
+    const float c = 0.344676f;
+    const float d = 0.790453f;
+    const float e = 8.735631f;
+    const float f = 0.092864f;
+    const float cut2 = 0.100537775f; // Precise mathematical intersection split point
+
+    if (x < cut2) {
+        return (x - f) / e;
+    } else {
+        return (_powf(10.0f, (x - d) / c) - b) / a;
+    }
+}
+
+// Step 2: Encode Scene Linear Light into DaVinci Intermediate Log
+__DEVICE__ float lin_to_di(float x) 
+{
+    // Official DaVinci Intermediate piecewise constants
+    if (x <= 0.00262409f) {
+        return x * 10.44426855f;
+    } else {
+        return (_log2f(x + 0.0075f) + 7.0f) * 0.07329248f;
+    }
+}
+
+// Main Transform Engine
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    float3 rgb = make_float3(p_R, p_G, p_B);
+
+    // 1. Linearize the Input Curve (F-Log Decompression to 7.2813 Peak Scene Light)
+    rgb.x = flog_to_lin(rgb.x);
+    rgb.y = flog_to_lin(rgb.y);
+    rgb.z = flog_to_lin(rgb.z);
+
+    // 2. Direct F-Gamut C to DaVinci Wide Gamut Matrix Rotation (D65 White Point)
+    float r = rgb.x * 1.116848061f + rgb.y * -0.178446970f + rgb.z * 0.061598909f;
+    float g = rgb.x * -0.010282884f + rgb.y * 0.919171440f + rgb.z * 0.091111444f;
+    float b = rgb.x * 0.082289207f + rgb.y * 0.082275056f + rgb.z * 0.835435736f;
+
+    // 3. Apply Output Log Curve Conversion (DaVinci Intermediate)
+    rgb.x = lin_to_di(r);
+    rgb.y = lin_to_di(g);
+    rgb.z = lin_to_di(b);
+
+    return rgb;
+}

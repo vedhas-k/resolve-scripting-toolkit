@@ -1,0 +1,33 @@
+// =====================================================================
+// Pure Matrix CST: ACES AP0 (Linear) to DaVinci Wide Gamut / Intermediate
+// Tone Mapping: None | Gamut Mapping: None | OOTF: None
+// Chromatic Adaptation: CAT02 (Resolve Parity Matching)
+// =====================================================================
+
+// Helper function to encode Linear data into DaVinci Intermediate
+__DEVICE__ float linear_to_log_di(float x) 
+{
+    if (x <= 0.00262409f) {
+        return x * 10.44426855f;
+    } else {
+        return (_log2f(x + 0.0075f) + 7.0f) * 0.07329248f;
+    }
+}
+
+// Main Transform Engine
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    float3 rgb = make_float3(p_R, p_G, p_B);
+
+    // 1. Transform from ACES AP0 to DaVinci Wide Gamut (CAT02 Adapted)
+    float dwg_r = rgb.x * 1.3283231201f + rgb.y * -0.2135236413f + rgb.z * -0.1147994788f;
+    float dwg_g = rgb.x * -0.0131607539f + rgb.y * 0.9128654179f + rgb.z * 0.1002953360f;
+    float dwg_b = rgb.x * 0.0983192309f + rgb.y * 0.0796184636f + rgb.z * 0.8220623055f;
+
+    // 2. Apply Output Log Curve Conversion (DaVinci Intermediate)
+    float di_r = linear_to_log_di(dwg_r);
+    float di_g = linear_to_log_di(dwg_g);
+    float di_b = linear_to_log_di(dwg_b);
+
+    return make_float3(di_r, di_g, di_b);
+}

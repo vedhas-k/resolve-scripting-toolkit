@@ -1,0 +1,61 @@
+// =====================================================================
+// Pure Matrix CST: Apple Log 2 (Apple Wide Gamut) to DWG / Intermediate
+// Tone Mapping: None
+// Gamut Mapping: None
+// OOTF: None
+// =====================================================================
+
+// Step 1: Decode Apple Log Curve to Normalized Scene Linear Light
+__DEVICE__ float apple_log_to_lin(float p) 
+{
+    // Official mathematical constants from Apple Log specifications
+    const float R_0   = -0.05641088f;
+    const float c     = 47.28711236f;
+    const float beta  = 0.00964052f;
+    const float gamma = 0.08550479f;
+    const float delta = 0.69336945f;
+    const float P_t   = 0.20855532f; // Exact parabolic/log curve intersection split point
+
+    if (p >= P_t) {
+        return _powf(2.0f, (p - delta) / gamma) - beta;
+    } else if (p >= 0.0f) {
+        return _sqrtf(p / c) + R_0;
+    } else {
+        return R_0;
+    }
+}
+
+// Step 2: Encode Scene Linear Light into DaVinci Intermediate Log
+__DEVICE__ float lin_to_di(float x) 
+{
+    // Official DaVinci Intermediate piecewise constants
+    if (x <= 0.00262409f) {
+        return x * 10.44426855f;
+    } else {
+        return (_log2f(x + 0.0075f) + 7.0f) * 0.07329248f;
+    }
+}
+
+// Main Transform Engine
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B)
+{
+    float3 rgb = make_float3(p_R, p_G, p_B);
+
+    // 1. Linearize the Input Curve (Apple Log Decompression)
+    rgb.x = apple_log_to_lin(rgb.x);
+    rgb.y = apple_log_to_lin(rgb.y);
+    rgb.z = apple_log_to_lin(rgb.z);
+
+    // 2. Matrix Transform from Apple Log 2 Color Space (Apple Wide Gamut) to DaVinci Wide Gamut
+    // Re-calculated directly using standard CIE 1931 colorimetric transforms (D65)
+    float r =  0.915398002f * rgb.x + 0.111483439f * rgb.y - 0.026881441f * rgb.z;
+    float g =  0.031511213f * rgb.x + 0.912068316f * rgb.y + 0.056420472f * rgb.z;
+    float b =  0.053979189f * rgb.x + 0.076713070f * rgb.y + 0.869307742f * rgb.z;
+
+    // 3. Apply Output Log Curve Conversion (DaVinci Intermediate)
+    rgb.x = lin_to_di(r);
+    rgb.y = lin_to_di(g);
+    rgb.z = lin_to_di(b);
+
+    return rgb;
+}
