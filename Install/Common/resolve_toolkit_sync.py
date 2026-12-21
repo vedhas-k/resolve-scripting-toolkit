@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sync only toolkit-owned Resolve scripts and LUT/01_TRANSFORMS."""
 from __future__ import annotations
-import json, os, shutil, subprocess, sys, time
+import json, os, shlex, shutil, subprocess, sys, time
 from pathlib import Path
 
 REPO_SSH = "git@github.com:vedhas-k/resolve-scripting-toolkit.git"
@@ -36,8 +36,8 @@ def run(args):
     if KEY.exists() and KNOWN_HOSTS.exists():
         env["GIT_SSH_COMMAND"] = " ".join((
             "ssh", "-F", "/dev/null", "-o", "HostName=ssh.github.com", "-p", "443",
-            "-i", str(KEY), "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=yes",
-            "-o", f"UserKnownHostsFile={KNOWN_HOSTS}"
+            "-i", shlex.quote(KEY.as_posix()), "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=yes",
+            "-o", shlex.quote(f"UserKnownHostsFile={KNOWN_HOSTS.as_posix()}")
         ))
     return subprocess.run(args, text=True, capture_output=True, env=env)
 
@@ -80,7 +80,9 @@ def deploy_tree(src_root: Path, dest_root: Path, prefix: str, new: set[str], old
 
 def remove_retired(old: set[str], new: set[str]) -> None:
     for key in sorted(old - new):
-        prefix, rel = key.split("/", 1); root = SCRIPTS_DEST if prefix == "Scripts" else LUT_DEST; path = root / Path(rel)
+        if key.startswith("Scripts/"): path = SCRIPTS_DEST / key[len("Scripts/"):]
+        elif key.startswith("LUT/01_TRANSFORMS/"): path = LUT_DEST / key[len("LUT/01_TRANSFORMS/"):]
+        else: continue
         try:
             if path.is_file(): path.unlink(); log(f"Removed retired toolkit file: {path}")
         except Exception as exc: log(f"Could not retire {key}: {exc}")

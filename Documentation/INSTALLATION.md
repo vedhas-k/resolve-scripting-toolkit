@@ -51,7 +51,9 @@ Scripts map as:
 
 LUTs map as:
 
-`repo/LUT/* -> Resolve LUT/*`
+`repo/LUT/01_TRANSFORMS/* -> Resolve LUT/01_TRANSFORMS/`
+
+Only `LUT/01_TRANSFORMS/` is managed. Other content in the Resolve LUT directory is left untouched.
 
 Existing files that are unrelated to the toolkit are preserved. On first collision with an existing unmanaged file, the sync runtime creates a backup in the toolkit state directory before replacing it. Toolkit-managed files are tracked in a manifest so a file deleted from GitHub can be removed from the Resolve destination without deleting unrelated user files.
 
@@ -81,6 +83,10 @@ Windows:
 
 The runtime contains the machine clone, SSH key, watcher, manifest and logs.
 
+## Updating the runtime
+
+Syncs update Scripts and LUTs only. The installer copies `Install/Common/resolve_toolkit_sync.py` and `resolve_toolkit_watcher.py` into the machine runtime, so changes to those files or to the installers reach a workstation only when its installer is run again. Re-running the installer keeps the existing SSH key and deploy key.
+
 ## First test
 
 Test one macOS workstation and one Windows workstation before enrolling the rest.
@@ -88,7 +94,7 @@ Test one macOS workstation and one Windows workstation before enrolling the rest
 After installation:
 
 1. Restart Resolve once.
-2. Confirm a toolkit script appears in Workspace -> Scripts when production scripts are later added.
+2. Confirm the toolkit scripts appear in Workspace -> Scripts.
 3. Add a small test file to the repository, commit and push it.
 4. With Resolve running, confirm it is not deployed until Resolve closes.
 5. Close Resolve and check the toolkit log for `SYNC OK`.
@@ -96,4 +102,4 @@ After installation:
 
 ## Notes on Python 3.12
 
-The runtime is standardized on Python 3.12. Python 3.12.10 was the last 3.12 release with binary installers for macOS/Windows; later 3.12 releases are security-only source releases. The installers therefore bootstrap from the final 3.12 binary installer when Python 3.12 is missing.
+The runtime is standardized on Python 3.12. Python 3.12.10 was the last 3.12 release with binary installers for macOS/Windows; later 3.12 releases are security-only source releases. When Python 3.12 is missing, the macOS installer installs the final 3.12 binary package from python.org and the Windows installer installs Python 3.12 with winget.
