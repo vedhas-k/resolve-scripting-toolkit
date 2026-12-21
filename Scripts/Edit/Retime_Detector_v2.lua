@@ -20,9 +20,9 @@
 --      at the nearest available location for review.
 --
 -- Why DRT instead of FCP XML:
---   The supplied FF timeline contained 386 retime events. The DRT also
---   contains exactly 386 native Sm2TimeMap retimes. The 26 XML events that
---   had start/end=-1 map to concrete DRT clip boundaries.
+--   In testing, every retime event in the FCP XML had a matching native
+--   Sm2TimeMap retime in the DRT, and the XML events with start/end=-1
+--   mapped to concrete DRT clip boundaries.
 --
 -- DRT format note:
 --   A DRT is a ZIP container holding SeqContainer/<uuid>.xml plus
@@ -420,8 +420,7 @@ print("SeqContainers Found:", #seqFiles)
 -- The current timeline is exported as one principal SeqContainer, while
 -- compound/nested content can produce additional containers. We select
 -- the container whose video-clip count is closest to Resolve's LIVE
--- video-clip count. On the supplied FF DRT this resolves to the container
--- holding 2823 clips, exactly matching the live timeline.
+-- video-clip count, which in testing matched the live timeline exactly.
 ---------------------------------------------------------------------
 
 local sequenceCandidates = {}
