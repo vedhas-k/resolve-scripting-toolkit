@@ -8,7 +8,7 @@
 // Step 1: Decode ARRI LogC4 to Scene Linear
 __DEVICE__ float log_to_linear(float val) {
     return (val < 0.0f) ? 
-        (val / 8.41098863f) - 0.01805711f : 
+        (val / 8.80303321f) - 0.01805700f : 
         (_powf(2.0f, 14.0f * (val - 0.09286412f) / 0.9071358f + 6.0f) - 64.0f) / 2231.8263f;
 }
 
@@ -45,9 +45,9 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     // -----------------------------------------------------------------
     // Detects NaNs via self-equality, and targets infinities/hot pixels 
     // that exceed the sane boundary of a DaVinci Intermediate container (normally 0.0 - 1.0)
-    bool r_bad = (rgb.x != rgb.x) || !(rgb.x >= -0.5f || rgb.x < 2.0f) || (_fabs(rgb.x) > 10.0f);
-    bool g_bad = (rgb.y != rgb.y) || !(rgb.y >= -0.5f || rgb.y < 2.0f) || (_fabs(rgb.y) > 10.0f);
-    bool b_bad = (rgb.z != rgb.z) || !(rgb.z >= -0.5f || rgb.z < 2.0f) || (_fabs(rgb.z) > 10.0f);
+    bool r_bad = (rgb.x != rgb.x) || (_fabs(rgb.x) > 10.0f);
+    bool g_bad = (rgb.y != rgb.y) || (_fabs(rgb.y) > 10.0f);
+    bool b_bad = (rgb.z != rgb.z) || (_fabs(rgb.z) > 10.0f);
 
     if (r_bad || g_bad || b_bad) {
         return make_float3(0.0f, 0.0f, 0.0f); // Force any broken pixel down to solid black
