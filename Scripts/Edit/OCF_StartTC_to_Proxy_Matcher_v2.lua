@@ -182,7 +182,7 @@ in pairs(proxyGroups) do
         end
 
         missing =
-            missing + 1
+            missing + #proxies
 
         goto continueGroup
     end

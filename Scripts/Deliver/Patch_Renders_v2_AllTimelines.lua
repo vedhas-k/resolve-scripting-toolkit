@@ -376,16 +376,16 @@ if #createdJobs > 0 then
     if not ok or result ~= true then
 
         print(
-            "UUID render start failed."
+            "Job list render start failed."
         )
 
         print(
-            "Trying StartRendering()..."
+            "Retrying with the same job IDs as separate arguments..."
         )
 
         local ok2, result2 =
             pcall(function()
-                return project:StartRendering()
+                return project:StartRendering(unpack(createdJobs))
             end)
 
         print(
@@ -393,6 +393,12 @@ if #createdJobs > 0 then
             ok2,
             result2
         )
+
+        -- Never call StartRendering() without job IDs: that would render
+        -- every job in the queue, including ones this script did not add.
+        if not ok2 or result2 ~= true then
+            print("Render not started. Start the new jobs from the render queue.")
+        end
     end
 
 else

@@ -39,28 +39,21 @@ local RENDER_PRESET = "STILLS"
 -- FPS
 ----------------------------------------------------------
 
+-- Whole-number timecode base (23.976 -> 24, "29.97 DF" -> 30).
+-- Only used to print a non-drop timecode; render ranges use frame numbers.
+local function timecodeBase(value)
+    local rate = tonumber(tostring(value or ""):match("[%d%.]+"))
+    return rate and math.floor(rate + 0.5)
+end
+
 local fps =
-    tonumber(timeline:GetSetting("timelineFrameRate")) or
-    tonumber(project:GetSetting("timelineFrameRate")) or
+    timecodeBase(timeline:GetSetting("timelineFrameRate")) or
+    timecodeBase(project:GetSetting("timelineFrameRate")) or
     24
 
 ----------------------------------------------------------
 -- Timecode helpers
 ----------------------------------------------------------
-
-local function tcToFrames(tc)
-
-    local h,m,s,f =
-        tc:match("(%d+):(%d+):(%d+):(%d+)")
-
-    h = tonumber(h)
-    m = tonumber(m)
-    s = tonumber(s)
-    f = tonumber(f)
-
-    return
-        (((h*60)+m)*60+s)*fps + f
-end
 
 local function framesToTC(fr)
 
@@ -88,7 +81,7 @@ end
 
 local startTC = timeline:GetStartTimecode()
 
-local startFrame = tcToFrames(startTC)
+local startFrame = timeline:GetStartFrame()
 
 print("-----------------------------------------")
 print("Timeline Start TC    :",startTC)
@@ -148,7 +141,7 @@ for _,markerFrame in ipairs(frames) do
     print("Marker   :",marker.name or "")
     print("Relative :",markerFrame)
     print("Absolute :",absoluteFrame)
-    print("TC       :",framesToTC(absoluteFrame))
+    print("TC (NDF) :",framesToTC(absoluteFrame))
 
     project:SetRenderSettings({
 
@@ -199,15 +192,21 @@ if #createdJobs > 0 then
     if not ok or result ~= true then
 
         print("-----------------------------------------")
-        print("UUID render start failed.")
-        print("Trying StartRendering()...")
+        print("Job list render start failed.")
+        print("Retrying with the same job IDs as separate arguments...")
 
         local ok2, result2 = pcall(function()
-            return project:StartRendering()
+            return project:StartRendering(unpack(createdJobs))
         end)
 
         print("pcall:", ok2)
         print("Return:", result2)
+
+        -- Never call StartRendering() without job IDs: that would render
+        -- every job in the queue, including ones this script did not add.
+        if not ok2 or result2 ~= true then
+            print("Render not started. Start the new jobs from the render queue.")
+        end
 
     end
 

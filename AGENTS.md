@@ -4,7 +4,7 @@
 
 This repository is only a synchronization toolkit for approved DaVinci Resolve scripts and LUTs across managed workstations.
 
-Script development, DCTL development, testing, validation, and other production work happen elsewhere.
+It holds the released version of each script and DCTL. Workstations pull `main` automatically, so drafts and experiments stay out, and fixes are made on a branch and checked in Resolve before they are merged.
 
 ## Rules
 
@@ -16,7 +16,7 @@ Script development, DCTL development, testing, validation, and other production 
 - Do not propose or add deployment dashboards.
 - Do not propose or add workflow engines or orchestration frameworks.
 - Do not propose or add package-management features.
-- Do not turn this repository into a development or testing environment.
+- Do not commit drafts or untested changes to `main`.
 - Treat files under the managed asset directories as approved for deployment.
 - Prefer the simplest possible implementation that preserves reliable synchronization.
 
