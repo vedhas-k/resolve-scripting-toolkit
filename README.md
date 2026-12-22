@@ -56,7 +56,7 @@ Documentation/            Architecture, installation and LUT management notes
 
 ## Design choices
 
-- **Narrow scope.** The repository only distributes approved assets; script and DCTL development happen elsewhere.
+- **Narrow scope.** The repository holds the released version of each script and DCTL plus the code that deploys them. Drafts and experiments stay out, because every workstation pulls `main` automatically.
 - **Per-machine read-only credentials.** No shared accounts and no private key ever leaves the machine it was generated on.
 - **Event-driven, not polling.** Syncing on Resolve close avoids network traffic and file changes during a session.
 - **Minimal footprint.** Standard-library Python, Git and the OS service manager; no extra dependencies.
